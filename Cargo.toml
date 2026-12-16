@@ -1,0 +1,13 @@
+[package]
+name = "wisper"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Bindles"]
+description = "Typed publish and subscribe events shaped like the wisper gem."
+repository = "https://github.com/Bindles/wisper-rs"
+homepage = "https://bindles-rust-ports-7k5h3q.freebuff.site/docs/wisper"
+readme = "README.md"
+keywords = ["rustports", "rust", "rails"]
+categories = ["development-tools"]
