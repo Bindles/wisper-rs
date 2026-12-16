@@ -1,3 +1,4 @@
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -251,6 +252,61 @@ fn clear_removes_all_listeners_and_ids_stay_unique() {
     assert_ne!(fresh, deleted_id);
     assert_eq!(bus.publish(&Deleted { id: 3 }), 1);
     assert_eq!(hits.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn new_listener_appends_after_middle_removal() {
+    let mut bus = EventBus::new();
+    let log = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+    let push = |log: &Arc<Mutex<Vec<&'static str>>>| {
+        let log = Arc::clone(log);
+        move |_: &Created| log.lock().unwrap().push("x")
+    };
+    let first = bus.subscribe(push(&log));
+    let _second = bus.subscribe({
+        let log = Arc::clone(&log);
+        move |_: &Created| log.lock().unwrap().push("second")
+    });
+    let _third = bus.subscribe({
+        let log = Arc::clone(&log);
+        move |_: &Created| log.lock().unwrap().push("third")
+    });
+    assert!(bus.unsubscribe(first));
+    let _fourth = bus.subscribe({
+        let log = Arc::clone(&log);
+        move |_: &Created| log.lock().unwrap().push("fourth")
+    });
+    let event = Created {
+        id: 1,
+        name: "order".to_string(),
+    };
+    assert_eq!(bus.publish(&event), 3);
+    assert_eq!(*log.lock().unwrap(), vec!["second", "third", "fourth"]);
+}
+
+#[test]
+fn panicking_listener_stops_later_listeners_and_stays_registered() {
+    let mut bus = EventBus::new();
+    let hits = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+    let first = Arc::clone(&hits);
+    bus.subscribe(move |_: &Created| {
+        first.lock().unwrap().push("first");
+        panic!("listener panic");
+    });
+    let second = Arc::clone(&hits);
+    bus.subscribe(move |_: &Created| second.lock().unwrap().push("second"));
+    let event = Created {
+        id: 2,
+        name: "panic".to_string(),
+    };
+    let result = catch_unwind(AssertUnwindSafe(|| bus.publish(&event)));
+    assert!(result.is_err());
+    assert_eq!(*hits.lock().unwrap(), vec!["first"]);
+    assert_eq!(bus.listener_count::<Created>(), 2);
+    assert_eq!(bus.total_listeners(), 2);
+    let result = catch_unwind(AssertUnwindSafe(|| bus.publish(&event)));
+    assert!(result.is_err());
+    assert_eq!(*hits.lock().unwrap(), vec!["first", "first"]);
 }
 
 #[test]

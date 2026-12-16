@@ -71,6 +71,7 @@ impl EventBus {
     /// Register `listener` for events of type `E` and return its id.
     ///
     /// Listeners for the same event type are called in registration order.
+    /// A new listener is always appended after existing ones for that type.
     ///
     /// ```
     /// # use wisper::EventBus;
@@ -117,7 +118,9 @@ impl EventBus {
     /// Publish `event` to every listener registered for type `E`.
     ///
     /// Listeners run in registration order. Returns the number of listeners
-    /// that were called (`0` when none are registered for `E`).
+    /// that were called (`0` when none are registered for `E`). If a listener
+    /// panics, the panic unwinds out of this call, later listeners are not
+    /// called, and all subscriptions remain registered.
     pub fn publish<E: 'static>(&mut self, event: &E) -> usize {
         let Some(queue) = self.listeners.get(&TypeId::of::<E>()) else {
             return 0;
