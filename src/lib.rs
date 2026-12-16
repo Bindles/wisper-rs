@@ -31,6 +31,7 @@
 //!   Calling a bus from inside its own listener needs external synchronization
 //!   and is not supported in 0.1.
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
